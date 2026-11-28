@@ -24,8 +24,9 @@ resource "aws_rds_cluster" "aurora" {
   engine         = "aurora-mysql"
   engine_version = "8.0.mysql_aurora.3.08.0"
 
-  database_name   = "cineandes"
-  master_username = "admin_cineandes"
+  database_name                = "cineandes"
+  master_username              = "admin_cineandes"
+  preferred_maintenance_window = "sun:06:00-sun:06:30"
 
   manage_master_user_password = true
 
