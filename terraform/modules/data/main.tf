@@ -77,6 +77,7 @@ resource "aws_rds_cluster_instance" "reader" {
   availability_zone    = var.zonas[1]
   db_subnet_group_name = aws_db_subnet_group.aurora.name
   publicly_accessible  = false
+  promotion_tier       = 0
 
   depends_on = [aws_rds_cluster_instance.writer]
 
