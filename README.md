@@ -87,7 +87,7 @@ Cada despliegue crea todo el proyecto, no solo el módulo que cambió. Varios re
 
 ## Permisos del pipeline
 
-El rol de IAM que usa el pipeline solo tiene los permisos que cada módulo necesita. La política está en `docs/iam/politica.json`, con los marcadores `<ID_CUENTA>` y `<NOMBRE_DEL_BUCKET>` en lugar de los valores reales. Cada módulo agrega sus propios bloques a ese archivo en su pull request. Yessi los revisa y los aplica en la consola de IAM antes de aceptarlo. Si no se aplican antes, el despliegue falla.
+El rol de IAM que usa el pipeline solo tiene los permisos que cada módulo necesita. Las políticas están en `docs/iam/`, con los marcadores `<ID_CUENTA>` y `<NOMBRE_DEL_BUCKET>` en lugar de los valores reales. Están repartidas en varios archivos porque AWS acepta como máximo 6144 caracteres por política. Cada módulo agrega sus permisos en su pull request, y Yessi los revisa y los aplica en la consola de IAM antes de aceptarlo. Si no se aplican antes, el despliegue falla.
 
 ## Ramas y revisión
 
