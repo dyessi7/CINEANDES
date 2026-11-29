@@ -24,8 +24,9 @@ resource "aws_rds_cluster" "aurora" {
   engine         = "aurora-mysql"
   engine_version = "8.0.mysql_aurora.3.08.0"
 
-  database_name   = "cineandes"
-  master_username = "admin_cineandes"
+  database_name                = "cineandes"
+  master_username              = "admin_cineandes"
+  preferred_maintenance_window = "sun:06:00-sun:06:30"
 
   manage_master_user_password = true
 
@@ -76,6 +77,7 @@ resource "aws_rds_cluster_instance" "reader" {
   availability_zone    = var.zonas[1]
   db_subnet_group_name = aws_db_subnet_group.aurora.name
   publicly_accessible  = false
+  promotion_tier       = 0
 
   depends_on = [aws_rds_cluster_instance.writer]
 
