@@ -10,7 +10,7 @@ Este repositorio es parte del curso ISIA-107 Infraestructura como Código (UPAO)
 
 Es serverless, está en la región `us-east-2` y usa dos zonas de disponibilidad. Los atributos de calidad que priorizamos son disponibilidad, confiabilidad y escalabilidad.
 
-1. Los usuarios (clientes en la web y la app móvil, y las cajas de las sedes) entran por **Route 53** y **CloudFront**. CloudFront entrega la web desde **S3** y tiene un **WAF** delante.
+1. Los usuarios (clientes en la web y la app móvil, y las cajas de las sedes) entran por **CloudFront**, con la dirección que da AWS, porque no usamos dominio propio. CloudFront entrega la web desde **S3** y tiene un **WAF** delante.
 2. El inicio de sesión se hace con **Cognito**. **API Gateway** valida el token de cada petición.
 3. API Gateway invoca a las **8 Lambdas**: confirmar venta, registrar venta, bloquear butaca, consultar mapa, consultar cartelera, reportes y auditoría, liberar bloqueos vencidos y notificar. Cada una tiene su rol de **IAM**.
 4. Las Lambdas viven en subredes privadas de una **VPC** (`10.0.0.0/16`). Para salir a internet, por ejemplo a la pasarela de pagos externa, usan un **NAT Gateway** por zona.
@@ -45,7 +45,7 @@ CINEANDES/
 | compute | Roles, las 8 Lambdas, grupos de registros, disparadores de las colas y EventBridge | Yessi |
 | data | Aurora MySQL, RDS Proxy, Secrets Manager y Redis | Gabriel |
 | messaging | Colas SQS con su cola de fallidos e identidad de SES | Yengle |
-| edge | S3 de la web, CloudFront, WAF, Cognito, API Gateway y Route 53 | Said |
+| edge | S3 de la web, CloudFront, WAF, Cognito y API Gateway | Said |
 | operations | Alarmas de CloudWatch, tema SNS y plan de AWS Backup | Chars |
 
 Cada módulo recibe lo que necesita de otros módulos por variables desde `terraform/main.tf`. Ninguno busca ni crea recursos que pertenezcan a otro.
