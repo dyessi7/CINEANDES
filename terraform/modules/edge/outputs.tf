@@ -1,11 +1,11 @@
 output "api_id" {
   description = "ID de la API, para las alarmas de CloudWatch"
-  value       = aws_apigatewayv2_api.principal.id
+  value       = aws_api_gateway_rest_api.principal.id
 }
 
 output "api_url" {
   description = "Dirección directa de la API, para pruebas"
-  value       = aws_apigatewayv2_api.principal.api_endpoint
+  value       = aws_api_gateway_stage.principal.invoke_url
 }
 
 output "cloudfront_dominio" {
@@ -31,4 +31,19 @@ output "cognito_cliente_id" {
 output "waf_nombre" {
   description = "Nombre de la lista de control web de WAF, para la alarma de peticiones bloqueadas"
   value       = aws_wafv2_web_acl.cloudfront.name
+}
+
+output "api_nombre" {
+  description = "Nombre de la API REST, para las alarmas de CloudWatch (las métricas de una API REST usan nombre y etapa)"
+  value       = aws_api_gateway_rest_api.principal.name
+}
+
+output "api_etapa" {
+  description = "Nombre de la etapa de la API, para las alarmas de CloudWatch"
+  value       = aws_api_gateway_stage.principal.stage_name
+}
+
+output "waf_regional_nombre" {
+  description = "Nombre de la lista de control web regional de WAF, para la alarma de peticiones bloqueadas en la API"
+  value       = aws_wafv2_web_acl.api.name
 }
