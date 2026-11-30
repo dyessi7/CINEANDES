@@ -538,3 +538,101 @@ resource "aws_s3_object" "index" {
   content_type = "text/html"
   content      = "<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>CineAndes</title></head><body><h1>CineAndes</h1><p>Entrada de la infraestructura desplegada.</p></body></html>"
 }
+
+# 9. WAF REGIONAL: protege la dirección directa de la API, que no pasa por CloudFront (RNF-19)
+# 9.1 Lista de control web regional con las mismas reglas administradas que la de CloudFront
+# No lleva límite por IP: el tráfico de CloudFront llega con las direcciones de CloudFront
+# y bloquearía usuarios legítimos. Ese límite ya está en el WAF de CloudFront
+resource "aws_wafv2_web_acl" "api" {
+  name  = "${local.prefijo}-waf-regional"
+  scope = "REGIONAL"
+
+  default_action {
+    allow {}
+  }
+
+  # Conjunto común: scripts maliciosos y ataques frecuentes (RNF-19)
+  rule {
+    name     = "conjunto-comun"
+    priority = 1
+
+    override_action {
+      none {}
+    }
+
+    statement {
+      managed_rule_group_statement {
+        name        = "AWSManagedRulesCommonRuleSet"
+        vendor_name = "AWS"
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "${local.prefijo}-regional-conjunto-comun"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  # Inyección SQL (RNF-19)
+  rule {
+    name     = "inyeccion-sql"
+    priority = 2
+
+    override_action {
+      none {}
+    }
+
+    statement {
+      managed_rule_group_statement {
+        name        = "AWSManagedRulesSQLiRuleSet"
+        vendor_name = "AWS"
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "${local.prefijo}-regional-inyeccion-sql"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  visibility_config {
+    cloudwatch_metrics_enabled = true
+    metric_name                = "${local.prefijo}-waf-regional"
+    sampled_requests_enabled   = true
+  }
+}
+
+# 9.2 Asociación con la etapa de la API REST
+resource "aws_wafv2_web_acl_association" "api" {
+  resource_arn = aws_api_gateway_stage.principal.arn
+  web_acl_arn  = aws_wafv2_web_acl.api.arn
+}
+
+# 9.3 Registros del WAF regional: AWS exige el prefijo aws-waf-logs- (RNF-20)
+resource "aws_cloudwatch_log_group" "waf_regional" {
+  name              = "aws-waf-logs-${local.prefijo}-regional"
+  retention_in_days = 30
+}
+
+# 9.4 Solo se guardan las peticiones bloqueadas, que son las que sirven para detectar accesos anómalos
+resource "aws_wafv2_web_acl_logging_configuration" "api" {
+  resource_arn            = aws_wafv2_web_acl.api.arn
+  log_destination_configs = [aws_cloudwatch_log_group.waf_regional.arn]
+
+  logging_filter {
+    default_behavior = "DROP"
+
+    filter {
+      behavior    = "KEEP"
+      requirement = "MEETS_ANY"
+
+      condition {
+        action_condition {
+          action = "BLOCK"
+        }
+      }
+    }
+  }
+}
