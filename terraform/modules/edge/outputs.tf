@@ -1,11 +1,11 @@
 output "api_id" {
   description = "ID de la API, para las alarmas de CloudWatch"
-  value       = aws_apigatewayv2_api.principal.id
+  value       = aws_api_gateway_rest_api.principal.id
 }
 
 output "api_url" {
   description = "Dirección directa de la API, para pruebas"
-  value       = aws_apigatewayv2_api.principal.api_endpoint
+  value       = aws_api_gateway_stage.principal.invoke_url
 }
 
 output "cloudfront_dominio" {

@@ -84,30 +84,152 @@ resource "aws_cloudwatch_log_group" "api_acceso" {
   retention_in_days = 30
 }
 
-# 3.3 API
-resource "aws_apigatewayv2_api" "principal" {
-  name          = "${local.prefijo}-api"
-  protocol_type = "HTTP"
-}
+# 3.3 API REST regional
+# REGIONAL evita que AWS cree por su cuenta otro CloudFront delante de la API
+resource "aws_api_gateway_rest_api" "principal" {
+  name = "${local.prefijo}-api"
 
-# 3.4 Autorizador JWT: valida los tokens de Cognito en cada petición protegida
-resource "aws_apigatewayv2_authorizer" "cognito" {
-  api_id           = aws_apigatewayv2_api.principal.id
-  name             = "${local.prefijo}-cognito"
-  authorizer_type  = "JWT"
-  identity_sources = ["$request.header.Authorization"]
-
-  jwt_configuration {
-    audience = [aws_cognito_user_pool_client.web.id]
-    issuer   = "https://cognito-idp.${data.aws_region.actual.region}.amazonaws.com/${aws_cognito_user_pool.principal.id}"
+  endpoint_configuration {
+    types = ["REGIONAL"]
   }
 }
 
-# 3.5 Etapa por defecto: publica los cambios solo y guarda los registros de acceso
-resource "aws_apigatewayv2_stage" "default" {
-  api_id      = aws_apigatewayv2_api.principal.id
-  name        = "$default"
-  auto_deploy = true
+# 3.4 Autorizador de Cognito: la API REST no usa el autorizador JWT
+resource "aws_api_gateway_authorizer" "cognito" {
+  name            = "${local.prefijo}-cognito"
+  rest_api_id     = aws_api_gateway_rest_api.principal.id
+  type            = "COGNITO_USER_POOLS"
+  provider_arns   = [aws_cognito_user_pool.principal.arn]
+  identity_source = "method.request.header.Authorization"
+}
+
+# 3.5 Rol de CloudWatch a nivel de cuenta: sin él la API REST no puede escribir sus registros
+resource "aws_iam_role" "api_registros" {
+  name = "${local.prefijo}-apigateway-registros"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "apigateway.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "api_registros" {
+  role       = aws_iam_role.api_registros.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonAPIGatewayPushToCloudWatchLogs"
+}
+
+# Un solo recurso por región y cuenta: al destruirlo, API Gateway conserva el rol configurado
+resource "aws_api_gateway_account" "principal" {
+  cloudwatch_role_arn = aws_iam_role.api_registros.arn
+
+  depends_on = [aws_iam_role_policy_attachment.api_registros]
+}
+
+# 4. RUTAS DE LA API
+# 4.1 Rutas expuestas: las demás funciones las activan colas y EventBridge
+# CloudFront no quita el prefijo /api, por eso todas las rutas lo incluyen
+# grupo: carpeta intermedia de la ruta (vacío si cuelga directo de /api)
+locals {
+  rutas = {
+    consultar_cartelera = { metodo = "GET", ruta = "/api/cartelera", grupo = "", parte = "cartelera", publica = true }
+    consultar_mapa      = { metodo = "GET", ruta = "/api/mapa", grupo = "", parte = "mapa", publica = true }
+    bloquear_butaca     = { metodo = "POST", ruta = "/api/butacas/bloquear", grupo = "butacas", parte = "bloquear", publica = false }
+    confirmar_venta     = { metodo = "POST", ruta = "/api/ventas/confirmar", grupo = "ventas", parte = "confirmar", publica = false }
+    reportes            = { metodo = "GET", ruta = "/api/reportes", grupo = "", parte = "reportes", publica = false }
+  }
+
+  grupos_ruta = toset([for r in local.rutas : r.grupo if r.grupo != ""])
+}
+
+# 4.2 Recursos de la API: /api, las carpetas intermedias y cada ruta
+resource "aws_api_gateway_resource" "api" {
+  rest_api_id = aws_api_gateway_rest_api.principal.id
+  parent_id   = aws_api_gateway_rest_api.principal.root_resource_id
+  path_part   = "api"
+}
+
+resource "aws_api_gateway_resource" "grupo" {
+  for_each = local.grupos_ruta
+
+  rest_api_id = aws_api_gateway_rest_api.principal.id
+  parent_id   = aws_api_gateway_resource.api.id
+  path_part   = each.key
+}
+
+resource "aws_api_gateway_resource" "ruta" {
+  for_each = local.rutas
+
+  rest_api_id = aws_api_gateway_rest_api.principal.id
+  parent_id   = each.value.grupo == "" ? aws_api_gateway_resource.api.id : aws_api_gateway_resource.grupo[each.value.grupo].id
+  path_part   = each.value.parte
+}
+
+# 4.3 Métodos: los públicos sin autorizador, los demás exigen el token de Cognito
+resource "aws_api_gateway_method" "ruta" {
+  for_each = local.rutas
+
+  rest_api_id   = aws_api_gateway_rest_api.principal.id
+  resource_id   = aws_api_gateway_resource.ruta[each.key].id
+  http_method   = each.value.metodo
+  authorization = each.value.publica ? "NONE" : "COGNITO_USER_POOLS"
+  authorizer_id = each.value.publica ? null : aws_api_gateway_authorizer.cognito.id
+}
+
+# 4.4 Integraciones: conectan cada método con su función
+# API Gateway llama a Lambda siempre con POST, aunque la ruta sea GET
+resource "aws_api_gateway_integration" "funcion" {
+  for_each = local.rutas
+
+  rest_api_id             = aws_api_gateway_rest_api.principal.id
+  resource_id             = aws_api_gateway_resource.ruta[each.key].id
+  http_method             = aws_api_gateway_method.ruta[each.key].http_method
+  integration_http_method = "POST"
+  type                    = "AWS_PROXY"
+  uri                     = var.funciones_invoke_arn[each.key]
+}
+
+# 4.5 Permiso para que API Gateway invoque cada función, solo desde su ruta
+resource "aws_lambda_permission" "api" {
+  for_each = local.rutas
+
+  statement_id  = "PermitirApiGateway"
+  action        = "lambda:InvokeFunction"
+  function_name = var.funciones_nombre[each.key]
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_api_gateway_rest_api.principal.execution_arn}/*/${each.value.metodo}${each.value.ruta}"
+}
+
+# 4.6 Despliegue: se repite solo cuando cambian las rutas, los métodos o las integraciones
+resource "aws_api_gateway_deployment" "principal" {
+  rest_api_id = aws_api_gateway_rest_api.principal.id
+
+  triggers = {
+    redeployment = sha1(jsonencode([
+      local.rutas,
+      aws_api_gateway_authorizer.cognito.id,
+      aws_api_gateway_resource.api.id,
+      [for r in aws_api_gateway_resource.grupo : r.id],
+      [for r in aws_api_gateway_resource.ruta : r.id],
+      [for m in aws_api_gateway_method.ruta : m.id],
+      [for i in aws_api_gateway_integration.funcion : i.id],
+    ]))
+  }
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+# 4.7 Etapa: con el nombre del entorno y los registros de acceso (RNF-20)
+# El nombre de la etapa forma parte de la dirección de la API REST
+resource "aws_api_gateway_stage" "principal" {
+  rest_api_id   = aws_api_gateway_rest_api.principal.id
+  deployment_id = aws_api_gateway_deployment.principal.id
+  stage_name    = var.entorno
 
   access_log_settings {
     destination_arn = aws_cloudwatch_log_group.api_acceso.arn
@@ -116,62 +238,19 @@ resource "aws_apigatewayv2_stage" "default" {
       ip               = "$context.identity.sourceIp"
       requestTime      = "$context.requestTime"
       httpMethod       = "$context.httpMethod"
-      routeKey         = "$context.routeKey"
+      resourcePath     = "$context.resourcePath"
       path             = "$context.path"
       status           = "$context.status"
       protocol         = "$context.protocol"
       responseLength   = "$context.responseLength"
       integrationError = "$context.integrationErrorMessage"
       authorizerError  = "$context.authorizer.error"
+      errorMessage     = "$context.error.message"
     })
   }
-}
 
-# 4. RUTAS DE LA API
-# 4.1 Rutas expuestas: las demás funciones las activan colas y EventBridge
-# CloudFront no quita el prefijo /api, por eso todas las rutas lo incluyen
-locals {
-  rutas = {
-    consultar_cartelera = { metodo = "GET", ruta = "/api/cartelera", publica = true }
-    consultar_mapa      = { metodo = "GET", ruta = "/api/mapa", publica = true }
-    bloquear_butaca     = { metodo = "POST", ruta = "/api/butacas/bloquear", publica = false }
-    confirmar_venta     = { metodo = "POST", ruta = "/api/ventas/confirmar", publica = false }
-    reportes            = { metodo = "GET", ruta = "/api/reportes", publica = false }
-  }
-}
-
-# 4.2 Integraciones: conectan cada ruta con su función
-resource "aws_apigatewayv2_integration" "funcion" {
-  for_each = local.rutas
-
-  api_id                 = aws_apigatewayv2_api.principal.id
-  integration_type       = "AWS_PROXY"
-  integration_method     = "POST"
-  integration_uri        = var.funciones_invoke_arn[each.key]
-  payload_format_version = "2.0"
-}
-
-# 4.3 Rutas: las públicas sin autorizador, las demás exigen token de Cognito
-resource "aws_apigatewayv2_route" "ruta" {
-  for_each = local.rutas
-
-  api_id    = aws_apigatewayv2_api.principal.id
-  route_key = "${each.value.metodo} ${each.value.ruta}"
-  target    = "integrations/${aws_apigatewayv2_integration.funcion[each.key].id}"
-
-  authorization_type = each.value.publica ? "NONE" : "JWT"
-  authorizer_id      = each.value.publica ? null : aws_apigatewayv2_authorizer.cognito.id
-}
-
-# 4.4 Permiso para que API Gateway invoque cada función, solo desde su ruta
-resource "aws_lambda_permission" "api" {
-  for_each = local.rutas
-
-  statement_id  = "PermitirApiGateway"
-  action        = "lambda:InvokeFunction"
-  function_name = var.funciones_nombre[each.key]
-  principal     = "apigateway.amazonaws.com"
-  source_arn    = "${aws_apigatewayv2_api.principal.execution_arn}/*/${each.value.metodo}${each.value.ruta}"
+  # La cuenta debe tener el rol de registros antes de activar los registros de acceso
+  depends_on = [aws_api_gateway_account.principal]
 }
 
 # 5. S3: bucket privado de la web y los pósters
@@ -376,8 +455,9 @@ resource "aws_cloudfront_distribution" "principal" {
 
   origin {
     origin_id = "api-gateway"
-    # La API entrega https://dominio: CloudFront espera solo el dominio
-    domain_name = replace(aws_apigatewayv2_api.principal.api_endpoint, "https://", "")
+    # En una API REST la etapa forma parte de la direccion: sin origin_path todas las rutas darian 403
+    domain_name = "${aws_api_gateway_rest_api.principal.id}.execute-api.${data.aws_region.actual.region}.amazonaws.com"
+    origin_path = "/${aws_api_gateway_stage.principal.stage_name}"
 
     custom_origin_config {
       http_port              = 80
