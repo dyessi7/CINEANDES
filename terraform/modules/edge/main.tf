@@ -74,7 +74,7 @@ resource "aws_cognito_user_group" "grupo" {
   user_pool_id = aws_cognito_user_pool.principal.id
 }
 
-# 3. API GATEWAY: puerta de entrada de la API (HTTP API)
+# 3. API GATEWAY: puerta de entrada de la API (API REST)
 # 3.1 Región actual, para armar la dirección del emisor de tokens de Cognito
 data "aws_region" "actual" {}
 
