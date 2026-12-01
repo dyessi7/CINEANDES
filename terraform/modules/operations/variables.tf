@@ -34,8 +34,18 @@ variable "cola_ventas_fallidos_nombre" {
   type        = string
 }
 
-variable "api_id" {
-  description = "ID de la API"
+variable "api_nombre" {
+  description = "Nombre de la API REST"
+  type        = string
+}
+
+variable "api_etapa" {
+  description = "Etapa de la API REST"
+  type        = string
+}
+
+variable "waf_regional_nombre" {
+  description = "Nombre del WAF regional de la API"
   type        = string
 }
 

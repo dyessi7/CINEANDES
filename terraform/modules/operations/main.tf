@@ -15,7 +15,7 @@ resource "aws_sns_topic_subscription" "correo" {
   endpoint  = var.correo_alarmas
 }
 
-# 2.2 Tema de alarmas en us-east-1, solo para la alarma de WAF
+# 2.2 Tema de alarmas en us-east-1, solo para la alarma del WAF de CloudFront
 resource "aws_sns_topic" "alarmas_waf" {
   provider = aws.us_east_1
   name     = "${local.prefijo}-alarmas-waf"
@@ -70,49 +70,26 @@ resource "aws_cloudwatch_metric_alarm" "lambda_errores" {
 }
 
 # 4. Alarmas de la API
+# En una API REST, el promedio de 5XXError ya es el porcentaje de errores
 resource "aws_cloudwatch_metric_alarm" "api_5xx" {
   alarm_name          = "${local.prefijo}-api-5xx"
-  comparison_operator = "GreaterThanThreshold"
-  threshold           = 1
+  namespace           = "AWS/ApiGateway"
+  metric_name         = "5XXError"
+  dimensions          = { ApiName = var.api_nombre, Stage = var.api_etapa }
+  statistic           = "Average"
+  period              = 300
   evaluation_periods  = 1
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = 0.01
   treat_missing_data  = "notBreaching"
   alarm_actions       = [aws_sns_topic.alarmas.arn]
-
-  # porcentaje de errores 5xx en 5 minutos
-  metric_query {
-    id          = "porcentaje"
-    expression  = "100 * errores / peticiones"
-    return_data = true
-  }
-
-  metric_query {
-    id = "errores"
-    metric {
-      namespace   = "AWS/ApiGateway"
-      metric_name = "5xx"
-      period      = 300
-      stat        = "Sum"
-      dimensions  = { ApiId = var.api_id }
-    }
-  }
-
-  metric_query {
-    id = "peticiones"
-    metric {
-      namespace   = "AWS/ApiGateway"
-      metric_name = "Count"
-      period      = 300
-      stat        = "Sum"
-      dimensions  = { ApiId = var.api_id }
-    }
-  }
 }
 
 resource "aws_cloudwatch_metric_alarm" "api_4xx" {
   alarm_name          = "${local.prefijo}-api-4xx"
   namespace           = "AWS/ApiGateway"
-  metric_name         = "4xx"
-  dimensions          = { ApiId = var.api_id }
+  metric_name         = "4XXError"
+  dimensions          = { ApiName = var.api_nombre, Stage = var.api_etapa }
   statistic           = "Sum"
   period              = 300
   evaluation_periods  = 1
@@ -164,7 +141,8 @@ resource "aws_cloudwatch_metric_alarm" "cola_fallidos" {
   alarm_actions       = [aws_sns_topic.alarmas.arn]
 }
 
-# 7. Alarma de WAF (sus metricas estan en us-east-1)
+# 7. Alarmas de WAF
+# 7.1 WAF de CloudFront (sus metricas estan en us-east-1)
 resource "aws_cloudwatch_metric_alarm" "waf_bloqueos" {
   provider = aws.us_east_1
 
@@ -179,6 +157,21 @@ resource "aws_cloudwatch_metric_alarm" "waf_bloqueos" {
   threshold           = 20
   treat_missing_data  = "notBreaching"
   alarm_actions       = [aws_sns_topic.alarmas_waf.arn]
+}
+
+# 7.2 WAF regional de la API
+resource "aws_cloudwatch_metric_alarm" "waf_regional_bloqueos" {
+  alarm_name          = "${local.prefijo}-waf-regional-bloqueos"
+  namespace           = "AWS/WAFV2"
+  metric_name         = "BlockedRequests"
+  dimensions          = { WebACL = var.waf_regional_nombre, Rule = "ALL", Region = "us-east-2" }
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = 20
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alarmas.arn]
 }
 
 # 8. AWS Backup
