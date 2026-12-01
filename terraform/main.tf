@@ -74,3 +74,26 @@ module "edge" {
   funciones_invoke_arn = module.compute.funciones_invoke_arn
   funciones_nombre     = module.compute.funciones_nombre
 }
+
+# 6. Operación: alarmas de CloudWatch, temas SNS y AWS Backup
+module "operations" {
+  source = "./modules/operations"
+
+  providers = {
+    aws           = aws
+    aws.us_east_1 = aws.us_east_1
+  }
+
+  proyecto       = var.proyecto
+  entorno        = var.entorno
+  correo_alarmas = var.correo_alarmas
+
+  funciones_nombre            = module.compute.funciones_nombre
+  aurora_cluster_arn          = module.data.aurora_cluster_arn
+  aurora_cluster_id           = module.data.aurora_cluster_id
+  cola_ventas_fallidos_nombre = module.messaging.cola_ventas_fallidos_nombre
+  api_nombre                  = module.edge.api_nombre
+  api_etapa                   = module.edge.api_etapa
+  waf_nombre                  = module.edge.waf_nombre
+  waf_regional_nombre         = module.edge.waf_regional_nombre
+}

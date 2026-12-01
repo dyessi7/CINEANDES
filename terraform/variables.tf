@@ -31,3 +31,9 @@ variable "correo_ses" {
   description = "Correo del remitente verificado en SES (se pasa desde GitHub Actions)"
   type        = string
 }
+
+variable "correo_alarmas" {
+  description = "Correo que recibe los avisos de las alarmas (se pasa desde GitHub Actions)"
+  type        = string
+  sensitive   = true
+}
