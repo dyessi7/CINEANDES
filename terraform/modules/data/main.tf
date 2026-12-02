@@ -61,6 +61,7 @@ resource "aws_rds_cluster_instance" "writer" {
   availability_zone            = var.zonas[0]
   db_subnet_group_name         = aws_db_subnet_group.aurora.name
   publicly_accessible          = false
+  auto_minor_version_upgrade = true
   preferred_maintenance_window = "sun:07:00-sun:07:30"
 
   tags = {
@@ -79,6 +80,7 @@ resource "aws_rds_cluster_instance" "reader" {
   availability_zone            = var.zonas[1]
   db_subnet_group_name         = aws_db_subnet_group.aurora.name
   publicly_accessible          = false
+  auto_minor_version_upgrade = true
   promotion_tier               = 0
   preferred_maintenance_window = "sun:06:30-sun:07:00"
 
