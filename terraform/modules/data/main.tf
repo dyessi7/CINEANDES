@@ -27,6 +27,7 @@ resource "aws_rds_cluster" "aurora" {
   database_name                = "cineandes"
   master_username              = "admin_cineandes"
   preferred_maintenance_window = "sun:06:00-sun:06:30"
+  copy_tags_to_snapshot = true
 
   manage_master_user_password = true
 
