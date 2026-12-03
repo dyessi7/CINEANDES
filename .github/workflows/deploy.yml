@@ -20,10 +20,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  desplegar:
-    name: Desplegar en dev
+  # 1. Planificar: muestra qué va a cambiar, sin tocar la infraestructura
+  planificar:
+    name: Planificar
     runs-on: ubuntu-latest
-    environment: dev
     env:
       TF_VAR_correo_ses: ${{ vars.CORREO_SES }}
       TF_VAR_correo_alarmas: ${{ vars.CORREO_ALARMAS }}
@@ -58,15 +58,68 @@ jobs:
       - name: Seleccionar el workspace development
         run: terraform workspace select -or-create development
 
-      - name: Validar la configuración
-        run: terraform validate
-
+      # plan ya incluye la validación de la configuración
       - name: Planificar los cambios
         run: terraform plan -var="region=${{ vars.AWS_REGION }}" -out=tfplan
 
+      # Se archiva todo el directorio de trabajo, incluido .terraform, como recomienda HashiCorp.
+      # Contiene la configuración y el estado: se cifra antes de pasarlo al otro job
+      - name: Archivar y cifrar el directorio de trabajo
+        env:
+          CLAVE_PLAN: ${{ secrets.CLAVE_PLAN }}
+        run: |
+          tar -czf "$RUNNER_TEMP/trabajo.tar.gz" .
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in "$RUNNER_TEMP/trabajo.tar.gz" -out "$RUNNER_TEMP/trabajo.enc" -pass env:CLAVE_PLAN
+
+      - name: Guardar el plan para el job de aplicar
+        uses: actions/upload-artifact@v4
+        with:
+          name: plan
+          path: ${{ runner.temp }}/trabajo.enc
+          retention-days: 1
+
+  # 2. Aplicar: espera la aprobación del environment dev y aplica exactamente el plan revisado
+  aplicar:
+    name: Aplicar en dev
+    needs: planificar
+    runs-on: ubuntu-latest
+    environment: dev
+    defaults:
+      run:
+        working-directory: terraform
+
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v6
+
+      - name: Obtener credenciales temporales de AWS con OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Instalar Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Recuperar el plan aprobado
+        uses: actions/download-artifact@v4
+        with:
+          name: plan
+          path: ${{ runner.temp }}
+
+      # Se extrae en la misma ruta en que se planificó: ya trae .terraform, el workspace y el plan
+      - name: Descifrar y extraer el directorio de trabajo
+        env:
+          CLAVE_PLAN: ${{ secrets.CLAVE_PLAN }}
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "$RUNNER_TEMP/trabajo.enc" -out "$RUNNER_TEMP/trabajo.tar.gz" -pass env:CLAVE_PLAN
+          tar -xzf "$RUNNER_TEMP/trabajo.tar.gz"
+
       - name: Aplicar la infraestructura
         run: terraform apply -auto-approve tfplan
-        
+
       - name: Preparar Python para Ansible
         uses: actions/setup-python@v5
         with:

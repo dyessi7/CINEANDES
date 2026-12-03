@@ -1,32 +1,42 @@
-name: CineAndes IaC Pipeline
+name: CineAndes - Revisar Terraform
 
 run-name: ${{ github.actor }} está ejecutando el pipeline de CineAndes
-on: [push]
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - "terraform/**"
+      - ".github/workflows/terraform-ci.yml"
 
 jobs:
-  CineAndes-Pipeline:
+  revisar:
+    name: Formato, validación y seguridad
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
+
     steps:
-      - run: echo "Pipeline activado por un ${{ github.event_name }}"
-      - run: echo "Rama ${{ github.ref }} del repositorio ${{ github.repository }}"
-
-      - run: echo "Región de despliegue ${{ vars.AWS_REGION }}"
-
       - name: Descargar el repositorio
         uses: actions/checkout@v6
-
-      - name: Listar los archivos del repositorio
-        run: ls ${{ github.workspace }}
 
       - name: Instalar Terraform
         uses: hashicorp/setup-terraform@v3
 
-      - name: Revisar formato de los módulos de red y cómputo
-        run: cd terraform && terraform fmt -check -recursive
+      - name: Revisar formato
+        run: terraform fmt -check -recursive
 
-      - name: Inicializar Terraform sin backend remoto
-        run: cd terraform && terraform init -backend=false
+      # Sin backend: solo revisa el código, no se conecta a AWS
+      - name: Inicializar sin backend remoto
+        run: terraform init -backend=false
 
-      - name: Validar la configuración de la infraestructura
-        run: cd terraform && terraform validate
-        
+      - name: Validar la configuración
+        run: terraform validate
+
+      # soft_fail: muestra los hallazgos sin bloquear el PR
+      - name: Analizar la seguridad con Checkov
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: terraform
+          framework: terraform
+          soft_fail: true
