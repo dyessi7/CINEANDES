@@ -52,14 +52,15 @@ resource "aws_rds_cluster" "aurora" {
 # Instancia writer de Aurora en la primera zona
 
 resource "aws_rds_cluster_instance" "writer" {
-  identifier           = "${local.prefijo}-aurora-writer"
-  cluster_identifier   = aws_rds_cluster.aurora.id
-  instance_class       = "db.serverless"
-  engine               = aws_rds_cluster.aurora.engine
-  engine_version       = aws_rds_cluster.aurora.engine_version
-  availability_zone    = var.zonas[0]
-  db_subnet_group_name = aws_db_subnet_group.aurora.name
-  publicly_accessible  = false
+  identifier                   = "${local.prefijo}-aurora-writer"
+  cluster_identifier           = aws_rds_cluster.aurora.id
+  instance_class               = "db.serverless"
+  engine                       = aws_rds_cluster.aurora.engine
+  engine_version               = aws_rds_cluster.aurora.engine_version
+  availability_zone            = var.zonas[0]
+  db_subnet_group_name         = aws_db_subnet_group.aurora.name
+  publicly_accessible          = false
+  preferred_maintenance_window = "sun:07:00-sun:07:30"
 
   tags = {
     Name = "${local.prefijo}-aurora-writer"
@@ -69,15 +70,16 @@ resource "aws_rds_cluster_instance" "writer" {
 # Instancia reader de Aurora en la segunda zona
 
 resource "aws_rds_cluster_instance" "reader" {
-  identifier           = "${local.prefijo}-aurora-reader"
-  cluster_identifier   = aws_rds_cluster.aurora.id
-  instance_class       = "db.serverless"
-  engine               = aws_rds_cluster.aurora.engine
-  engine_version       = aws_rds_cluster.aurora.engine_version
-  availability_zone    = var.zonas[1]
-  db_subnet_group_name = aws_db_subnet_group.aurora.name
-  publicly_accessible  = false
-  promotion_tier       = 0
+  identifier                   = "${local.prefijo}-aurora-reader"
+  cluster_identifier           = aws_rds_cluster.aurora.id
+  instance_class               = "db.serverless"
+  engine                       = aws_rds_cluster.aurora.engine
+  engine_version               = aws_rds_cluster.aurora.engine_version
+  availability_zone            = var.zonas[1]
+  db_subnet_group_name         = aws_db_subnet_group.aurora.name
+  publicly_accessible          = false
+  promotion_tier               = 0
+  preferred_maintenance_window = "sun:06:30-sun:07:00"
 
   depends_on = [aws_rds_cluster_instance.writer]
 
@@ -209,6 +211,7 @@ resource "aws_elasticache_replication_group" "redis" {
   node_type      = "cache.t3.micro"
 
   num_cache_clusters = 2
+  maintenance_window = "sun:07:30-sun:08:00"
 
   port                 = 6379
   parameter_group_name = "default.redis7"
