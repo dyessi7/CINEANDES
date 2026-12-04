@@ -45,23 +45,24 @@ CINEANDES/
 | compute | Roles, las 8 Lambdas, grupos de registros, disparadores de las colas y EventBridge | Yessi |
 | data | Aurora MySQL, RDS Proxy, Secrets Manager y Redis | Gabriel |
 | messaging | Colas SQS con su cola de fallidos e identidad de SES | Yengle |
-| edge | S3 de la web, CloudFront, WAF, Cognito y API Gateway | Said |
-| operations | Alarmas de CloudWatch, tema SNS y plan de AWS Backup | Chars |
+| edge | S3 de la web, CloudFront, dos WAF (CloudFront y API), Cognito y API Gateway REST | Said |
+| operations | Alarmas de CloudWatch, temas SNS y plan de AWS Backup | Chars |
 
 Cada módulo recibe lo que necesita de otros módulos por variables desde `terraform/main.tf`. Ninguno busca ni crea recursos que pertenezcan a otro.
 
 
 ## Despliegue y destrucción
 
-Todo pasa por GitHub Actions. No se despliega desde ninguna computadora. Hay tres pipelines en `.github/workflows/`:
+Todo pasa por GitHub Actions. No se despliega desde ninguna computadora. Hay cuatro pipelines en `.github/workflows/`:
 
 | Pipeline | Qué hace | Cuándo corre |
 |---|---|---|
-| `terraform-ci.yml` | Valida el código. No entra a AWS | En cada push |
-| `deploy.yml` | Planifica y aplica los cambios | Al hacer push a `develop`, o a mano |
+| `terraform-ci.yml` | Revisa el formato, valida y analiza la seguridad con Checkov. No entra a AWS | En cada PR a `develop` o `main` que cambie `terraform/` |
+| `infracost.yml` | Estima cuánto cambia el costo mensual y lo comenta en el PR | En cada PR a `develop` que cambie `terraform/` |
+| `deploy.yml` | Planifica y, después de una aprobación, aplica los cambios | Al hacer push a `develop`, o a mano |
 | `destroy.yml` | Destruye toda la infraestructura | Solo a mano |
 
-El despliegue se activa cuando un push a `develop` cambia algo en `terraform/`, `lambdas/`, `ansible/` o en el propio `deploy.yml`. Un cambio solo en el README o en `docs/` no despliega nada. Los pasos son: revisar formato, inicializar con el backend, seleccionar el workspace, validar, planificar y aplicar. Después del apply, Ansible sube el código de cada Lambda y comprueba que respondan.
+El despliegue se activa cuando un push a `develop` cambia algo en `terraform/`, `lambdas/`, `ansible/` o en el propio `deploy.yml`. Un cambio solo en el README o en `docs/` no despliega nada. Tiene dos partes: primero planifica y guarda el plan, y después espera que alguien lo apruebe en el environment `dev` para aplicarlo. Así se aplica exactamente lo que se revisó. Después del apply, Ansible sube el código de cada Lambda y comprueba que respondan.
 
 Cómo funciona por dentro:
 
@@ -69,6 +70,7 @@ Cómo funciona por dentro:
 - **Estado de Terraform:** vive en un bucket de S3 con bloqueo, en el workspace `development`.
 - **Datos de la cuenta:** el rol, la región y el bucket no están en el código. Se leen de las variables del repositorio en GitHub.
 - **Un despliegue a la vez:** los pipelines comparten un grupo de concurrencia, así que si hay uno corriendo, el otro espera.
+- **Plan cifrado:** el plan pasa de la primera parte a la segunda cifrado, porque incluye la configuración y el estado.
 
 Para destruir la infraestructura: **Actions → "CineAndes - Destruir infraestructura" → Run workflow**, eligiendo la rama `develop`. Puede tardar más de 20 minutos, porque Aurora, CloudFront y las interfaces de red de las Lambdas tardan en borrarse. Hay que dejar que termine.
 
@@ -82,7 +84,7 @@ Cada despliegue crea todo el proyecto, no solo el módulo que cambió. Varios re
 - **Ramas:** `main` es la rama estable y `develop` es la de integración. Cada integrante trabaja en su propia rama (`feature/...` o `docs/...`), creada desde `develop` actualizado.
 - **Commits:** seguimos Conventional Commits, con un commit por cada cambio. Por ejemplo: `feat(operations): alarmas de la api`, `docs: readme del repositorio` o `fix: correccion de nombre de proyecto`.
 - **Pull requests:** siempre hacia `develop`, nunca hacia `main`. Cada uno lo revisa otro integrante y no se acepta sin esa revisión. Antes de aceptarlo se avisa en el grupo, porque se despliega de a uno.
-- **Después del merge:** se despliega solo. Quien hizo el merge revisa el despliegue y destruye la infraestructura al terminar.
+- **Después del merge:** el despliegue planifica solo y espera la aprobación. Quien hizo el merge lo aprueba, revisa que todo salga bien y destruye la infraestructura al terminar.
 - **Sin secretos en el repositorio.** Es público, así que no hay contraseñas, número de cuenta ni nombre del bucket.
 
 ## Permisos del pipeline
