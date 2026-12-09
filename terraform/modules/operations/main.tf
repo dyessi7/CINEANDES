@@ -3,10 +3,50 @@ locals {
   prefijo = "${var.proyecto}-${var.entorno}"
 }
 
+data "aws_caller_identity" "actual" {}
+
+# 1.1 Claves KMS, una por region
+locals {
+  politica_clave = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect    = "Allow"
+        Principal = { AWS = "arn:aws:iam::${data.aws_caller_identity.actual.account_id}:root" }
+        Action    = "kms:*"
+        Resource  = "*"
+      },
+      {
+        # CloudWatch necesita la clave para publicar en los temas cifrados
+        Effect    = "Allow"
+        Principal = { Service = "cloudwatch.amazonaws.com" }
+        Action    = ["kms:Decrypt", "kms:GenerateDataKey*"]
+        Resource  = "*"
+      }
+    ]
+  })
+}
+
+resource "aws_kms_key" "principal" {
+  description             = "${local.prefijo}-clave"
+  enable_key_rotation     = true
+  deletion_window_in_days = 7
+  policy                  = local.politica_clave
+}
+
+resource "aws_kms_key" "us_east_1" {
+  provider                = aws.us_east_1
+  description             = "${local.prefijo}-clave-waf"
+  enable_key_rotation     = true
+  deletion_window_in_days = 7
+  policy                  = local.politica_clave
+}
+
 # 2. SNS
 # 2.1 Tema de alarmas
 resource "aws_sns_topic" "alarmas" {
-  name = "${local.prefijo}-alarmas"
+  name              = "${local.prefijo}-alarmas"
+  kms_master_key_id = aws_kms_key.principal.arn
 }
 
 resource "aws_sns_topic_subscription" "correo" {
@@ -17,8 +57,9 @@ resource "aws_sns_topic_subscription" "correo" {
 
 # 2.2 Tema de alarmas en us-east-1, solo para la alarma del WAF de CloudFront
 resource "aws_sns_topic" "alarmas_waf" {
-  provider = aws.us_east_1
-  name     = "${local.prefijo}-alarmas-waf"
+  provider          = aws.us_east_1
+  name              = "${local.prefijo}-alarmas-waf"
+  kms_master_key_id = aws_kms_key.us_east_1.arn
 }
 
 resource "aws_sns_topic_subscription" "correo_waf" {
@@ -181,6 +222,7 @@ resource "aws_cloudwatch_metric_alarm" "waf_regional_bloqueos" {
 resource "aws_backup_vault" "principal" {
   name          = "${local.prefijo}-boveda"
   force_destroy = true
+  kms_key_arn   = aws_kms_key.principal.arn
 }
 
 # 8.2 Plan semanal, se guarda 1 año (RNF-04 y RNF-05)
