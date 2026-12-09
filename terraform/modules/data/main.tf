@@ -28,6 +28,18 @@ resource "aws_kms_key" "aurora" {
   }
 }
 
+# Clave KMS administrada para cifrar Redis
+
+resource "aws_kms_key" "redis" {
+  description             = "Clave KMS para cifrado de Redis ${local.prefijo}"
+  enable_key_rotation     = true
+  deletion_window_in_days = 7
+
+  tags = {
+    Name = "${local.prefijo}-redis-kms"
+  }
+}
+
 # Clúster Aurora MySQL
 
 resource "aws_rds_cluster" "aurora" {
@@ -239,6 +251,7 @@ resource "aws_elasticache_replication_group" "redis" {
   multi_az_enabled           = true
 
   at_rest_encryption_enabled = true
+  kms_key_id                 = aws_kms_key.redis.arn
   transit_encryption_enabled = true
 
   tags = {

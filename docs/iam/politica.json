@@ -244,7 +244,8 @@
                                 "StringEquals": {
                                         "kms:ViaService": [
                                                 "rds.us-east-2.amazonaws.com",
-                                                "secretsmanager.us-east-2.amazonaws.com"
+                                                "secretsmanager.us-east-2.amazonaws.com",
+                                                "elasticache.us-east-2.amazonaws.com"
                                         ]
                                 }
                         }
