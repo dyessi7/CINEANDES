@@ -16,6 +16,18 @@ resource "aws_db_subnet_group" "aurora" {
 
 #  AURORA
 
+# Clave KMS administrada para cifrar Aurora
+
+resource "aws_kms_key" "aurora" {
+  description             = "Clave KMS para cifrado de Aurora ${local.prefijo}"
+  enable_key_rotation     = true
+  deletion_window_in_days = 7
+
+  tags = {
+    Name = "${local.prefijo}-aurora-kms"
+  }
+}
+
 # Clúster Aurora MySQL
 
 resource "aws_rds_cluster" "aurora" {
@@ -27,11 +39,12 @@ resource "aws_rds_cluster" "aurora" {
   database_name                = "cineandes"
   master_username              = "admin_cineandes"
   preferred_maintenance_window = "sun:06:00-sun:06:30"
-  copy_tags_to_snapshot = true
+  copy_tags_to_snapshot        = true
 
   manage_master_user_password = true
 
   storage_encrypted                   = true
+  kms_key_id                          = aws_kms_key.aurora.arn
   backup_retention_period             = 30
   iam_database_authentication_enabled = true
 
@@ -61,7 +74,7 @@ resource "aws_rds_cluster_instance" "writer" {
   availability_zone            = var.zonas[0]
   db_subnet_group_name         = aws_db_subnet_group.aurora.name
   publicly_accessible          = false
-  auto_minor_version_upgrade = true
+  auto_minor_version_upgrade   = true
   preferred_maintenance_window = "sun:07:00-sun:07:30"
 
   tags = {
@@ -80,7 +93,7 @@ resource "aws_rds_cluster_instance" "reader" {
   availability_zone            = var.zonas[1]
   db_subnet_group_name         = aws_db_subnet_group.aurora.name
   publicly_accessible          = false
-  auto_minor_version_upgrade = true
+  auto_minor_version_upgrade   = true
   promotion_tier               = 0
   preferred_maintenance_window = "sun:06:30-sun:07:00"
 

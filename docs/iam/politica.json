@@ -250,6 +250,27 @@
                         }
                 },
                 {
+                        "Sid": "DatosGestionLlavesKMS",
+                        "Effect": "Allow",
+                        "Action": [
+                                "kms:CreateKey",
+                                "kms:DescribeKey",
+                                "kms:EnableKeyRotation",
+                                "kms:GetKeyRotationStatus",
+                                "kms:ScheduleKeyDeletion",
+                                "kms:CancelKeyDeletion",
+                                "kms:TagResource",
+                                "kms:UntagResource",
+                                "kms:ListResourceTags"
+                        ],
+                        "Resource": "*",
+                        "Condition": {
+                                "StringEquals": {
+                                        "aws:RequestedRegion": "us-east-2"
+                                }
+                        }
+                },
+                {
                         "Sid": "MensajeriaColas",
                         "Effect": "Allow",
                         "Action": [
