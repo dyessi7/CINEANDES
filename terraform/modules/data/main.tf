@@ -241,6 +241,7 @@ resource "aws_secretsmanager_secret" "redis" {
   name                    = "${local.prefijo}-redis-auth"
   description             = "Token de autenticación de Redis ${local.prefijo}"
   recovery_window_in_days = 7
+  kms_key_id              = aws_kms_key.redis.arn
 
   tags = {
     Name = "${local.prefijo}-redis-auth"
