@@ -1,6 +1,26 @@
-# Prefijo de nombres
+# Obtener información de la cuenta AWS
+data "aws_caller_identity" "current" {}
+
+# Prefijo de nombres y política KMS
 locals {
   prefijo = "${var.proyecto}-${var.entorno}"
+
+  politica_kms = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "EnableIAMUserPermissions"
+        Effect = "Allow"
+
+        Principal = {
+          AWS = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"
+        }
+
+        Action   = "kms:*"
+        Resource = "*"
+      }
+    ]
+  })
 }
 
 # Grupo de subredes de Aurora
@@ -22,6 +42,7 @@ resource "aws_kms_key" "aurora" {
   description             = "Clave KMS para cifrado de Aurora ${local.prefijo}"
   enable_key_rotation     = true
   deletion_window_in_days = 7
+  policy                  = local.politica_kms
 
   tags = {
     Name = "${local.prefijo}-aurora-kms"
@@ -34,6 +55,7 @@ resource "aws_kms_key" "redis" {
   description             = "Clave KMS para cifrado de Redis ${local.prefijo}"
   enable_key_rotation     = true
   deletion_window_in_days = 7
+  policy                  = local.politica_kms
 
   tags = {
     Name = "${local.prefijo}-redis-kms"
