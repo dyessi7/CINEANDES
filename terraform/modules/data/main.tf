@@ -116,6 +116,8 @@ resource "aws_rds_cluster_instance" "writer" {
   db_subnet_group_name         = aws_db_subnet_group.aurora.name
   publicly_accessible          = false
   auto_minor_version_upgrade   = true
+  monitoring_interval          = 60
+  monitoring_role_arn          = aws_iam_role.aurora_monitoring.arn
   preferred_maintenance_window = "sun:07:00-sun:07:30"
 
   tags = {
@@ -135,6 +137,8 @@ resource "aws_rds_cluster_instance" "reader" {
   db_subnet_group_name         = aws_db_subnet_group.aurora.name
   publicly_accessible          = false
   auto_minor_version_upgrade   = true
+  monitoring_interval          = 60
+  monitoring_role_arn          = aws_iam_role.aurora_monitoring.arn
   promotion_tier               = 0
   preferred_maintenance_window = "sun:06:30-sun:07:00"
 
@@ -143,6 +147,38 @@ resource "aws_rds_cluster_instance" "reader" {
   tags = {
     Name = "${local.prefijo}-aurora-reader"
   }
+}
+
+# ENHANCED MONITORING DE AURORA
+
+# Rol IAM para Enhanced Monitoring
+
+resource "aws_iam_role" "aurora_monitoring" {
+  name = "${local.prefijo}-aurora-monitoring-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = "sts:AssumeRole"
+        Effect = "Allow"
+        Principal = {
+          Service = "monitoring.rds.amazonaws.com"
+        }
+      }
+    ]
+  })
+
+  tags = {
+    Name = "${local.prefijo}-aurora-monitoring-role"
+  }
+}
+
+# Asociar política administrada de Enhanced Monitoring
+
+resource "aws_iam_role_policy_attachment" "aurora_monitoring" {
+  role       = aws_iam_role.aurora_monitoring.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonRDSEnhancedMonitoringRole"
 }
 
 # RDS PROXY
