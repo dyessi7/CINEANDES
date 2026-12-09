@@ -77,6 +77,24 @@
 			"Condition": {
 				"StringEquals": { "iam:PassedToService": "backup.amazonaws.com" }
 			}
+		},
+		{
+			"Sid": "OperacionKms",
+			"Effect": "Allow",
+			"Action": [
+				"kms:CreateKey", "kms:DescribeKey",
+				"kms:GetKeyPolicy", "kms:PutKeyPolicy",
+				"kms:GetKeyRotationStatus", "kms:EnableKeyRotation",
+				"kms:UpdateKeyDescription",
+				"kms:ListResourceTags", "kms:TagResource", "kms:UntagResource",
+				"kms:ScheduleKeyDeletion"
+			],
+			"Resource": "*",
+			"Condition": {
+				"StringEquals": {
+					"aws:RequestedRegion": ["us-east-2", "us-east-1"]
+				}
+			}
 		}
 	]
 }
