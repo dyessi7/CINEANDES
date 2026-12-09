@@ -70,6 +70,13 @@ resource "aws_rds_cluster" "aurora" {
   engine         = "aurora-mysql"
   engine_version = "8.0.mysql_aurora.3.08.0"
 
+  # Exportación de logs de Aurora hacia CloudWatch
+  enabled_cloudwatch_logs_exports = [
+    "audit",
+    "error",
+    "slowquery"
+  ]
+
   database_name                = "cineandes"
   master_username              = "admin_cineandes"
   preferred_maintenance_window = "sun:06:00-sun:06:30"
