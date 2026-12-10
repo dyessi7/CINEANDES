@@ -72,8 +72,9 @@ resource "aws_cloudwatch_log_group" "aurora" {
 }
 
 # Clúster Aurora MySQL
-
 resource "aws_rds_cluster" "aurora" {
+  #checkov:skip=CKV_AWS_139:La configuracion actual corresponde a DEV y el pipeline destroy necesita permitir la eliminacion de Aurora.
+
   cluster_identifier = "${local.prefijo}-aurora"
 
   engine         = "aurora-mysql"
