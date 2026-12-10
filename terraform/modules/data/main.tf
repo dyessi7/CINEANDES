@@ -143,8 +143,9 @@ resource "aws_rds_cluster_instance" "writer" {
 }
 
 # Instancia reader de Aurora en la segunda zona
-
 resource "aws_rds_cluster_instance" "reader" {
+  #checkov:skip=CKV_AWS_353:Performance Insights no forma parte de la arquitectura ni de los RNF definidos; Aurora se monitorea mediante CloudWatch y Enhanced Monitoring.
+
   identifier                   = "${local.prefijo}-aurora-reader"
   cluster_identifier           = aws_rds_cluster.aurora.id
   instance_class               = "db.serverless"
