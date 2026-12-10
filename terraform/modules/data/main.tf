@@ -375,7 +375,7 @@ resource "aws_elasticache_replication_group" "redis" {
   node_type      = "cache.t3.micro"
 
   num_cache_clusters = 2
-  maintenance_window = "sun:07:30-sun:08:00"
+  maintenance_window = "sun:07:30-sun:08:30"
 
   port                 = 6379
   parameter_group_name = "default.redis7"
