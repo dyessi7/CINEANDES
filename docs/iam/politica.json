@@ -109,7 +109,8 @@
                                 "StringEquals": {
                                         "iam:PassedToService": [
                                                 "lambda.amazonaws.com",
-                                                "rds.amazonaws.com"
+                                                "rds.amazonaws.com",
+                                                "monitoring.rds.amazonaws.com"
                                         ]
                                 }
                         }
@@ -125,7 +126,10 @@
                                 "logs:UntagResource",
                                 "logs:ListTagsForResource"
                         ],
-                        "Resource": "arn:aws:logs:us-east-2:<ID_CUENTA>:log-group:/aws/lambda/cineandes-dev-*"
+                        "Resource": [
+                                "arn:aws:logs:us-east-2:<ID_CUENTA>:log-group:/aws/lambda/cineandes-dev-*",
+                                "arn:aws:logs:us-east-2:<ID_CUENTA>:log-group:/aws/rds/cluster/cineandes-dev-aurora/*"
+                        ]
                 },
                 {
                         "Sid": "ComputoRegistrosLectura",
@@ -244,8 +248,30 @@
                                 "StringEquals": {
                                         "kms:ViaService": [
                                                 "rds.us-east-2.amazonaws.com",
-                                                "secretsmanager.us-east-2.amazonaws.com"
+                                                "secretsmanager.us-east-2.amazonaws.com",
+                                                "elasticache.us-east-2.amazonaws.com"
                                         ]
+                                }
+                        }
+                },
+                {
+                        "Sid": "DatosGestionLlavesKMS",
+                        "Effect": "Allow",
+                        "Action": [
+                                "kms:CreateKey",
+                                "kms:DescribeKey",
+                                "kms:EnableKeyRotation",
+                                "kms:GetKeyRotationStatus",
+                                "kms:ScheduleKeyDeletion",
+                                "kms:CancelKeyDeletion",
+                                "kms:TagResource",
+                                "kms:UntagResource",
+                                "kms:ListResourceTags"
+                        ],
+                        "Resource": "*",
+                        "Condition": {
+                                "StringEquals": {
+                                        "aws:RequestedRegion": "us-east-2"
                                 }
                         }
                 },
