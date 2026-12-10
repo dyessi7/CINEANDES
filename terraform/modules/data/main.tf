@@ -75,6 +75,7 @@ resource "aws_cloudwatch_log_group" "aurora" {
 resource "aws_rds_cluster" "aurora" {
   #checkov:skip=CKV_AWS_139:La configuracion actual corresponde a DEV y el pipeline destroy necesita permitir la eliminacion de Aurora.
   #checkov:skip=CKV_AWS_326:La recuperacion a puntos de los ultimos 30 dias se cubre mediante los backups automaticos de Aurora; Backtracking no esta contemplado en la arquitectura.
+  #checkov:skip=CKV2_AWS_8:El respaldo de Aurora se administra desde el modulo operations mediante AWS Backup, que recibe el ARN del cluster desde el modulo data.
 
   cluster_identifier = "${local.prefijo}-aurora"
 
