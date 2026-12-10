@@ -179,7 +179,7 @@ resource "aws_security_group" "lambda_cartelera" {
 }
 
 resource "aws_security_group" "rds_proxy" {
-#checkov:skip=CKV2_AWS_5:Se asocia en el modulo data (RDS Proxy); Checkov no detecta la asociacion porque esta en otro modulo  
+  #checkov:skip=CKV2_AWS_5:Se asocia en el modulo data (RDS Proxy); Checkov no detecta la asociacion porque esta en otro modulo  
   name        = "${local.prefijo}-sg-rds-proxy"
   description = "RDS Proxy: recibe conexiones de las Lambdas"
   vpc_id      = aws_vpc.principal.id
