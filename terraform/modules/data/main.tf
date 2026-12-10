@@ -1,10 +1,13 @@
 # Obtener información de la cuenta AWS
 data "aws_caller_identity" "current" {}
+data "aws_region" "current" {}
 
-# Prefijo de nombres y política KMS
+# Prefijo de nombres y políticas KMS
 locals {
   prefijo = "${var.proyecto}-${var.entorno}"
 
+  # Política original: administración mediante IAM.
+  # Se mantiene para la clave KMS de Redis.
   politica_kms = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -18,6 +21,50 @@ locals {
 
         Action   = "kms:*"
         Resource = "*"
+      }
+    ]
+  })
+
+  # Política específica de Aurora:
+  # permite a CloudWatch Logs utilizar la clave KMS
+  # únicamente para los grupos de logs de Aurora.
+  politica_kms_aurora = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "EnableIAMUserPermissions"
+        Effect = "Allow"
+
+        Principal = {
+          AWS = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"
+        }
+
+        Action   = "kms:*"
+        Resource = "*"
+      },
+      {
+        Sid    = "AllowCloudWatchLogsForAurora"
+        Effect = "Allow"
+
+        Principal = {
+          Service = "logs.${data.aws_region.current.region}.amazonaws.com"
+        }
+
+        Action = [
+          "kms:Encrypt",
+          "kms:Decrypt",
+          "kms:ReEncrypt*",
+          "kms:GenerateDataKey*",
+          "kms:Describe*"
+        ]
+
+        Resource = "*"
+
+        Condition = {
+          ArnLike = {
+            "kms:EncryptionContext:aws:logs:arn" = "arn:aws:logs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:log-group:/aws/rds/cluster/${local.prefijo}-aurora/*"
+          }
+        }
       }
     ]
   })
@@ -42,7 +89,7 @@ resource "aws_kms_key" "aurora" {
   description             = "Clave KMS para cifrado de Aurora ${local.prefijo}"
   enable_key_rotation     = true
   deletion_window_in_days = 7
-  policy                  = local.politica_kms
+  policy                  = local.politica_kms_aurora
 
   tags = {
     Name = "${local.prefijo}-aurora-kms"
@@ -65,10 +112,13 @@ resource "aws_kms_key" "redis" {
 # GRUPOS DE LOGS DE AURORA
 
 resource "aws_cloudwatch_log_group" "aurora" {
+  #checkov:skip=CKV_AWS_338:No existe un RNF que exija conservar los logs durante un año; se mantiene la retencion de 30 dias definida para el proyecto.
+
   for_each = toset(["audit", "error", "slowquery"])
 
   name              = "/aws/rds/cluster/${local.prefijo}-aurora/${each.key}"
   retention_in_days = 30
+  kms_key_id        = aws_kms_key.aurora.arn
 }
 
 # Clúster Aurora MySQL
