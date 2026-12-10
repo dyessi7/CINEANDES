@@ -373,6 +373,29 @@ resource "aws_wafv2_web_acl" "cloudfront" {
     }
   }
 
+  # Entradas maliciosas conocidas, incluido Log4Shell (RNF-19)
+  rule {
+    name     = "entradas-maliciosas"
+    priority = 4
+
+    override_action {
+      none {}
+    }
+
+    statement {
+      managed_rule_group_statement {
+        name        = "AWSManagedRulesKnownBadInputsRuleSet"
+        vendor_name = "AWS"
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "${local.prefijo}-entradas-maliciosas"
+      sampled_requests_enabled   = true
+    }
+  }
+
   visibility_config {
     cloudwatch_metrics_enabled = true
     metric_name                = "${local.prefijo}-waf"
@@ -593,6 +616,29 @@ resource "aws_wafv2_web_acl" "api" {
     visibility_config {
       cloudwatch_metrics_enabled = true
       metric_name                = "${local.prefijo}-regional-inyeccion-sql"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  # Entradas maliciosas conocidas, incluido Log4Shell (RNF-19)
+  rule {
+    name     = "entradas-maliciosas"
+    priority = 3
+
+    override_action {
+      none {}
+    }
+
+    statement {
+      managed_rule_group_statement {
+        name        = "AWSManagedRulesKnownBadInputsRuleSet"
+        vendor_name = "AWS"
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "${local.prefijo}-regional-entradas-maliciosas"
       sampled_requests_enabled   = true
     }
   }

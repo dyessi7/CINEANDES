@@ -140,6 +140,10 @@ data "archive_file" "codigo_comun" {
 # Mismo horizonte que los respaldos incrementales
 # los datos que deben conservarse más tiempo están en los respaldos de Aurora
 resource "aws_cloudwatch_log_group" "funcion" {
+
+  #checkov:skip=CKV_AWS_158:Las funciones no registran datos personales y CloudWatch cifra en reposo por defecto
+  #checkov:skip=CKV_AWS_338:Ningun RNF exige conservar registros mas de 30 dias; los datos de negocio estan en los respaldos de Aurora
+
   for_each = local.funciones
 
   name              = "/aws/lambda/${local.prefijo}-${replace(each.key, "_", "-")}"
@@ -148,6 +152,13 @@ resource "aws_cloudwatch_log_group" "funcion" {
 
 # 6. Funciones Lambda: una por cada elemento de la lista
 resource "aws_lambda_function" "funcion" {
+
+  #checkov:skip=CKV_AWS_50:Los tiempos de los RNF-21 a RNF-24 se miden con las metricas Duration de Lambda y Latency de API Gateway
+  #checkov:skip=CKV_AWS_115:Reservar concurrencia limitaria el escalado en la preventa (RNF-27 y RNF-28)
+  #checkov:skip=CKV_AWS_116:Solo aplica a invocaciones asincronas; las fallas de SQS se reintentan desde su cola y liberar-bloqueos se repite cada minuto
+  #checkov:skip=CKV_AWS_173:Las variables no contienen secretos, solo endpoints y URLs de colas
+  #checkov:skip=CKV_AWS_272:Pendiente para produccion; hoy la integridad del codigo la controlan OIDC, la revision de PR y la aprobacion del despliegue
+
   for_each = local.funciones
 
   function_name    = "${local.prefijo}-${replace(each.key, "_", "-")}"
