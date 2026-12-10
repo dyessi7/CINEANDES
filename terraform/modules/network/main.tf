@@ -5,6 +5,7 @@ locals {
 
 # 2. VPC
 resource "aws_vpc" "principal" {
+  #checkov:skip=CKV2_AWS_11:Entorno dev que se destruye en cada sesion; los registros de flujo se activarian en produccion
   cidr_block           = var.vpc_cidr
   enable_dns_support   = true
   enable_dns_hostnames = true
@@ -156,6 +157,7 @@ resource "aws_route_table_association" "datos" {
 # 10. GRUPOS DE SEGURIDAD
 # 10.1 Grupos: uno por cada componente que se conecta por la red
 resource "aws_security_group" "lambdas" {
+  #checkov:skip=CKV2_AWS_5:Se asocia en el modulo compute (vpc_config de las Lambdas); Checkov no detecta la asociacion porque esta en otro modulo
   name        = "${local.prefijo}-sg-lambdas"
   description = "Funciones Lambda: solo conexiones de salida permitidas"
   vpc_id      = aws_vpc.principal.id
@@ -166,6 +168,7 @@ resource "aws_security_group" "lambdas" {
 }
 
 resource "aws_security_group" "lambda_cartelera" {
+  #checkov:skip=CKV2_AWS_5:Se asocia en el modulo compute (vpc_config de consultar-cartelera); Checkov no detecta la asociacion porque esta en otro modulo
   name        = "${local.prefijo}-sg-lambda-cartelera"
   description = "Lambda Consultar cartelera: unica funcion que usa ElastiCache Redis"
   vpc_id      = aws_vpc.principal.id
@@ -176,6 +179,7 @@ resource "aws_security_group" "lambda_cartelera" {
 }
 
 resource "aws_security_group" "rds_proxy" {
+#checkov:skip=CKV2_AWS_5:Se asocia en el modulo data (RDS Proxy); Checkov no detecta la asociacion porque esta en otro modulo  
   name        = "${local.prefijo}-sg-rds-proxy"
   description = "RDS Proxy: recibe conexiones de las Lambdas"
   vpc_id      = aws_vpc.principal.id
@@ -186,6 +190,7 @@ resource "aws_security_group" "rds_proxy" {
 }
 
 resource "aws_security_group" "aurora" {
+  #checkov:skip=CKV2_AWS_5:Se asocia en el modulo data (cluster de Aurora); Checkov no detecta la asociacion porque esta en otro modulo
   name        = "${local.prefijo}-sg-aurora"
   description = "Aurora: recibe conexiones solo de RDS Proxy"
   vpc_id      = aws_vpc.principal.id
@@ -196,6 +201,7 @@ resource "aws_security_group" "aurora" {
 }
 
 resource "aws_security_group" "redis" {
+  #checkov:skip=CKV2_AWS_5:Se asocia en el modulo data (ElastiCache Redis); Checkov no detecta la asociacion porque esta en otro modulo
   name        = "${local.prefijo}-sg-redis"
   description = "ElastiCache Redis: recibe conexiones solo de la Lambda Consultar cartelera"
   vpc_id      = aws_vpc.principal.id
