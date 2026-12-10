@@ -1,0 +1,35 @@
+name: CineAndes - Estimar costos
+
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - "terraform/**"
+
+jobs:
+  infracost:
+    name: Estimar el costo del cambio
+    runs-on: ubuntu-latest
+    container: ghcr.io/infracost/ci:2
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      INFRACOST_CLI_AUTHENTICATION_TOKEN: ${{ secrets.INFRACOST_CLI_AUTHENTICATION_TOKEN }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      # Versión actual de develop, para comparar
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+
+      # Versión del PR
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+
+      # Calcula cuánto cambia el costo mensual y lo comenta en el PR
+      - run: infracost-ci diff --base-path base --head-path head
