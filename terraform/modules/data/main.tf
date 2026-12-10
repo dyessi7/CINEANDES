@@ -74,6 +74,7 @@ resource "aws_cloudwatch_log_group" "aurora" {
 # Clúster Aurora MySQL
 resource "aws_rds_cluster" "aurora" {
   #checkov:skip=CKV_AWS_139:La configuracion actual corresponde a DEV y el pipeline destroy necesita permitir la eliminacion de Aurora.
+  #checkov:skip=CKV_AWS_326:La recuperacion a puntos de los ultimos 30 dias se cubre mediante los backups automaticos de Aurora; Backtracking no esta contemplado en la arquitectura.
 
   cluster_identifier = "${local.prefijo}-aurora"
 
