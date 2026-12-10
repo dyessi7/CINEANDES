@@ -13,6 +13,14 @@ resource "aws_vpc" "principal" {
     Name = "${local.prefijo}-vpc"
   }
 }
+# 2.1 Grupo de seguridad por defecto sin reglas: ningún recurso puede usarlo por descuido
+resource "aws_default_security_group" "principal" {
+  vpc_id = aws_vpc.principal.id
+
+  tags = {
+    Name = "${local.prefijo}-sg-por-defecto"
+  }
+}
 
 # 3. Internet Gateway: puerta entre la VPC e internet
 resource "aws_internet_gateway" "principal" {
