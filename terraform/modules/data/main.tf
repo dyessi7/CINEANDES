@@ -62,6 +62,15 @@ resource "aws_kms_key" "redis" {
   }
 }
 
+# GRUPOS DE LOGS DE AURORA
+
+resource "aws_cloudwatch_log_group" "aurora" {
+  for_each = toset(["audit", "error", "slowquery"])
+
+  name              = "/aws/rds/cluster/${local.prefijo}-aurora/${each.key}"
+  retention_in_days = 30
+}
+
 # Clúster Aurora MySQL
 
 resource "aws_rds_cluster" "aurora" {
@@ -102,6 +111,11 @@ resource "aws_rds_cluster" "aurora" {
   # Entorno dev: permite destruir la infraestructura desde el pipeline.
   skip_final_snapshot = true
   deletion_protection = false
+
+  # Los grupos de logs deben existir antes de crear Aurora.
+  depends_on = [
+    aws_cloudwatch_log_group.aurora
+  ]
 }
 
 # Instancia writer de Aurora en la primera zona

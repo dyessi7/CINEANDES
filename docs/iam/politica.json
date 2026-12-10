@@ -109,7 +109,8 @@
                                 "StringEquals": {
                                         "iam:PassedToService": [
                                                 "lambda.amazonaws.com",
-                                                "rds.amazonaws.com"
+                                                "rds.amazonaws.com",
+                                                "monitoring.rds.amazonaws.com"
                                         ]
                                 }
                         }
@@ -125,7 +126,10 @@
                                 "logs:UntagResource",
                                 "logs:ListTagsForResource"
                         ],
-                        "Resource": "arn:aws:logs:us-east-2:<ID_CUENTA>:log-group:/aws/lambda/cineandes-dev-*"
+                        "Resource": [
+                                "arn:aws:logs:us-east-2:<ID_CUENTA>:log-group:/aws/lambda/cineandes-dev-*",
+                                "arn:aws:logs:us-east-2:<ID_CUENTA>:log-group:/aws/rds/cluster/cineandes-dev-aurora/*"
+                        ]
                 },
                 {
                         "Sid": "ComputoRegistrosLectura",
