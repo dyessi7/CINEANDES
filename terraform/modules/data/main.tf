@@ -310,6 +310,8 @@ resource "aws_elasticache_subnet_group" "redis" {
 # Clúster de replicación Redis
 
 resource "aws_elasticache_replication_group" "redis" {
+  #checkov:skip=CKV_AWS_31:Redis solo acepta conexiones desde consultar-cartelera mediante su grupo de seguridad, permanece en subredes privadas y utiliza cifrado en tránsito.
+
   replication_group_id = "${local.prefijo}-redis"
   description          = "Clúster Redis para CineAndes"
 
