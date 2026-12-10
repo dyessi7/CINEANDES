@@ -40,3 +40,13 @@ jobs:
           directory: terraform
           framework: terraform
           soft_fail: true
+          output_format: cli,junitxml
+          output_file_path: console,resultados.xml
+
+      - name: Guardar reporte de Checkov
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-checkov
+          path: resultados.xml
+      
