@@ -53,8 +53,3 @@ output "redis_port" {
   description = "Puerto de conexion de Redis"
   value       = aws_elasticache_replication_group.redis.port
 }
-
-output "redis_secret_arn" {
-  description = "ARN del secreto de autenticación de Redis"
-  value       = aws_secretsmanager_secret.redis.arn
-}

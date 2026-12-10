@@ -293,31 +293,6 @@ resource "aws_elasticache_subnet_group" "redis" {
   }
 }
 
-# Generación del token de autenticación de Redis
-
-resource "random_password" "redis" {
-  length           = 32
-  special          = false
-  override_special = ""
-}
-
-# Secreto de autenticación de Redis en Secrets Manager
-resource "aws_secretsmanager_secret" "redis" {
-  name                    = "${local.prefijo}-redis-auth"
-  description             = "Token de autenticación de Redis ${local.prefijo}"
-  recovery_window_in_days = 7
-
-  tags = {
-    Name = "${local.prefijo}-redis-auth"
-  }
-}
-
-# Almacenar el token generado
-resource "aws_secretsmanager_secret_version" "redis" {
-  secret_id     = aws_secretsmanager_secret.redis.id
-  secret_string = random_password.redis.result
-}
-
 # Clúster de replicación Redis
 
 resource "aws_elasticache_replication_group" "redis" {
@@ -343,7 +318,6 @@ resource "aws_elasticache_replication_group" "redis" {
   at_rest_encryption_enabled = true
   kms_key_id                 = aws_kms_key.redis.arn
   transit_encryption_enabled = true
-  auth_token                 = random_password.redis.result
 
   tags = {
     Name = "${local.prefijo}-redis"
